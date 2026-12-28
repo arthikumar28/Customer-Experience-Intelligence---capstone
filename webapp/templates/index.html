@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Experience Intelligence Platform</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px;
+      font-family: Segoe UI, Roboto, Arial, sans-serif;
+      background: #f4f7fb;
+      color: #162033;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #dce3ee;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 8px 24px rgba(11, 19, 43, 0.06);
+    }
+    h1 {
+      margin: 0 0 22px;
+      font-size: 28px;
+      text-align: center;
+      color: #0b132b;
+    }
+    .field {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #263248;
+    }
+    input[type="number"],
+    input[type="text"],
+    textarea {
+      width: 100%;
+      padding: 11px 12px;
+      font-size: 15px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    textarea {
+      min-height: 92px;
+      resize: vertical;
+    }
+    button {
+      width: 100%;
+      margin-top: 6px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+      background: #1d6fe8;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1558bd;
+    }
+    button:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+    .results-section {
+      margin-top: 24px;
+    }
+    .results-section h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      color: #0b132b;
+    }
+    .result-card {
+      border: 1px solid #d6deea;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .result-row {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e6ecf5;
+      font-size: 14px;
+    }
+    .result-row:last-child {
+      border-bottom: none;
+    }
+    .error-box {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      border: 1px solid #f2b8b5;
+      background: #fce8e6;
+      color: #9c1c1c;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Customer Experience Intelligence Platform</h1>
+
+    {% set fv = form_values if form_values is defined and form_values else {} %}
+    <form id="predictForm" method="POST" action="/predict">
+      <div class="field">
+        <label for="purchase_month">Purchase Month (1-12):</label>
+        <input
+          id="purchase_month"
+          name="purchase_month"
+          type="number"
+          min="1"
+          max="12"
+          value="{{ fv.get('purchase_month', '5') }}"
+          required
+        />
+      </div>
+
+      <div class="field">
+        <label for="purchase_dayofweek">Purchase Day of Week (0= Monday, 6=Sunday):</label>
+        <input
+          id="purchase_dayofweek"
+          name="purchase_dayofweek"
+          type="number"
+          min="0"
+          max="6"
+          value="{{ fv.get('purchase_dayofweek', fv.get('purchase_dow', '2')) }}"
+          required
+        />
+      </div>
+
+      <div class="field">
+        <label for="review_comment_message">Review Comment Message:</label>
+        <textarea id="review_comment_message" name="review_comment_message" required>{{ fv.get('review_comment_message', 'The product quality is amazing and delivery was very fast!') }}</textarea>
+      </div>
+
+      <div class="field">
+        <label for="total_spent">Total Spent (Currency):</label>
+        <input
+          id="total_spent"
+          name="total_spent"
+          type="text"
+          value="{{ fv.get('total_spent', '150.00') }}"
+          required
+        />
+      </div>
+
+      <div class="field">
+        <label for="order_count">Order Count:</label>
+        <input
+          id="order_count"
+          name="order_count"
+          type="number"
+          min="1"
+          value="{{ fv.get('order_count', '2') }}"
+          required
+        />
+      </div>
+
+      <button id="submitBtn" type="submit">Run Predictions</button>
+    </form>
+
+    <div id="errorBox" class="error-box {% if not error %}hidden{% endif %}">{% if error %}{{ error }}{% endif %}</div>
+
+    {% set pred = prediction if prediction is defined and prediction else none %}
+    <div id="resultsSection" class="results-section {% if not pred %}hidden{% endif %}">
+      <h2>Prediction Results:</h2>
+      <div class="result-card">
+        <div class="result-row">
+          Delivery Status: <strong id="resDelivery">{{ pred.delivery_status if pred else '' }}</strong>
+        </div>
+        <div class="result-row">
+          Sentiment Analysis: <strong id="resSentiment">{{ pred.sentiment if pred else '' }}</strong>
+          <span id="resConfidence">{% if pred and pred.sentiment_confidence is defined %} ({{ pred.sentiment_confidence }}){% endif %}</span>
+        </div>
+        <div class="result-row">
+          Customer Segment: <strong id="resSegment">{{ pred.segment if pred else '' }}</strong>
+        </div>
+        <div class="result-row">
+          Translated Review: <span id="resTranslated">{{ pred.translated_review if pred else '' }}</span>
+          <span id="resTranslationStatus">{% if pred and not pred.translation_ok %} (fallback: original text){% endif %}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("predictForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const errorBox = document.getElementById("errorBox");
+    const resultsSection = document.getElementById("resultsSection");
+
+    function showError(message) {
+      resultsSection.classList.add("hidden");
+      errorBox.textContent = message;
+      errorBox.classList.remove("hidden");
+    }
+
+    function showResults(data) {
+      errorBox.classList.add("hidden");
+      errorBox.textContent = "";
+
+      document.getElementById("resDelivery").textContent = data.delivery_status || "";
+      document.getElementById("resSentiment").textContent = data.sentiment || "";
+      document.getElementById("resConfidence").textContent =
+        data.sentiment_confidence !== undefined ? ` (${data.sentiment_confidence})` : "";
+      document.getElementById("resSegment").textContent = data.segment || "";
+      document.getElementById("resTranslated").textContent = data.translated_review || "";
+      document.getElementById("resTranslationStatus").textContent =
+        data.translation_ok === false ? " (fallback: original text)" : "";
+
+      resultsSection.classList.remove("hidden");
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Running Predictions...";
+
+      try {
+        const formData = new FormData(form);
+        const body = new URLSearchParams(formData);
+
+        const response = await fetch("/predict", {
+          method: "POST",
+          headers: {
+            "Accept": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+          },
+          body: body.toString()
+        });
+
+        const rawText = await response.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error(`Network/JS Error: HTTP ${response.status} — ${rawText.slice(0, 220)}`);
+        }
+
+        if (!response.ok || data.error) {
+          throw new Error(data.error || `HTTP ${response.status}`);
+        }
+
+        showResults(data);
+      } catch (err) {
+        showError(err && err.message ? err.message : String(err));
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Run Predictions";
+      }
+    });
+  </script>
+</body>
+</html>
